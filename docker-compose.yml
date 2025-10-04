@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: carpinglass_db
+    environment:
+      POSTGRES_USER: carpinglass
+      POSTGRES_PASSWORD: carpinglass123
+      POSTGRES_DB: carpinglass_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - carpinglass_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carpinglass -d carpinglass_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: carpinglass_backend
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://carpinglass:carpinglass123@db:5432/carpinglass_db
+    volumes:
+      - ./backend:/app
+    networks:
+      - carpinglass_network
+
+  frontend:
+    image: nginx:alpine
+    container_name: carpinglass_frontend
+    ports:
+      - "80:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+    networks:
+      - carpinglass_network
+
+volumes:
+  postgres_data:
+
+networks:
+  carpinglass_network:
+    driver: bridge
